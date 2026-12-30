@@ -101,3 +101,34 @@ What this establishes:
   1% sd there. Part of the `ple-io ram` advantage at 4K is avoiding that cold cost, since it
   locks the n-gram table in RAM at start. That is still a real benefit to a user, who feels the
   first request, but it should be described as first-request latency rather than steady state.
+
+## Speculation window sweep — negative result, nothing adopted
+
+Decode is acceptance-bound, so the obvious lever was the verify window. Tested properly:
+decode-only, 5 reps per run, two interleaved trials per window, ten conditions plus a smoke check
+that `--spec 12` is accepted (it is).
+
+| Test | default | spec 4 | spec 6 | spec 10 | spec 12 |
+|---|---:|---:|---:|---:|---:|
+| tg conv | 416 | 411 (-1.1%) | 405 (-2.5%) | **437 (+5.1%)** | 425 (+2.2%) |
+| tg struct | 930 | **797 (-14.3%)** | 931 (+0.1%) | 931 (+0.1%) | 935 (+0.6%) |
+| tg prose | 340 | 344 (+1.2%) | 339 (-0.5%) | **350 (+2.8%)** | 347 (+2.0%) |
+
+Mean tok/s. Deltas are against the default window.
+
+Reading:
+
+- No window is worth adopting. `spec 10` looks best on the surface, but its conversation gain
+  (437 against 416) is inside the 10.5 tok/s trial-to-trial spread measured on the default side,
+  and its prose gain of 2.8% is small. That is not a change worth making on this evidence.
+- Windows 6, 10 and 12 all sit within about 1% of default on structured decode, so the shipped
+  default is already near-optimal for the strongest test.
+- `spec 4` is a genuine, reproducible regression: structured decode falls 14.3% to 797 tok/s,
+  with a trial spread of 0.1. The instructive part is that acceptance there rose to 96.7-97.0%,
+  higher than any other window, and it was still much slower. Acceptance rate alone does not
+  predict decode speed, because a shorter window carries fewer tokens per verification. Any
+  future tuning aimed at acceptance has to hold window size fixed to mean anything.
+- Decode-only runs peaked at 262-269 W against the 360 W cap. That is direct evidence for the
+  hypothesis raised in the power-limit sweep: decode is nowhere near the power ceiling, so
+  decode work should target the drafting and verification path, not GPU power or bandwidth.
+- Config unchanged. `basalt_config.rtx5080.json` still ships the default speculation window.

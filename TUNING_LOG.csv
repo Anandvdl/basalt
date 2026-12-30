@@ -25,3 +25,13 @@ regress-default-t3,regression none,defaults,4k+16k+64k,3,19220,22632,21974,421,9
 regress-pleram-t1,ple-io,ram,4k+16k+64k,3,21867,23846,22034,421,932,353,58.5,92.9,52.5,,v0.12.0 trial 1 of 3, interleaved
 regress-pleram-t2,ple-io,ram,4k+16k+64k,3,21983,23812,21947,440,934,349,62.4,93.1,50.7,,v0.12.0 trial 2 of 3, interleaved
 regress-pleram-t3,ple-io,ram,4k+16k+64k,3,22021,23789,21954,444,934,348,61.0,93.4,50.5,,v0.12.0 trial 3 of 3, interleaved
+spec-default-t1,spec,default,decode only,5,,,423,934,343,60.8,93.4,52.0,,v0.12.0 decode-only trial 1
+spec-default-t2,spec,default,decode only,5,,,408,926,338,60.0,93.1,52.3,,v0.12.0 decode-only trial 2
+spec-4-t1,spec,4,decode only,5,,,414,797,341,61.3,96.7,51.8,,struct collapse despite 96.7% accept
+spec-4-t2,spec,4,decode only,5,,,408,797,347,61.3,97.0,52.4,,struct collapse reproduced
+spec-6-t1,spec,6,decode only,5,,,405,930,339,58.2,93.1,50.2,,within 1% of default
+spec-6-t2,spec,6,decode only,5,,,405,932,338,60.1,93.5,50.9,,within 1% of default
+spec-10-t1,spec,10,decode only,5,,,438,928,351,61.2,92.9,51.2,,best conv/prose but inside noise
+spec-10-t2,spec,10,decode only,5,,,435,933,349,62.5,93.2,52.0,,reproduced direction
+spec-12-t1,spec,12,decode only,5,,,419,932,346,59.3,93.5,52.0,,no gain
+spec-12-t2,spec,12,decode only,5,,,431,939,349,62.0,93.8,51.8,,no gain
