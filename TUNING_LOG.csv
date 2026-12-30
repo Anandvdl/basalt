@@ -19,3 +19,9 @@ v-both,kv+ple-io,nvfp4+ram,4k+16k+64k,3,21346,25039,24540,427,907,338,59.5,92.7,
 power-300w,nvidia-smi -pl,300 W,4k+16k+64k,3,18994,22103,21299,409.1,926.2,338.7,59.0,93.2,51.6,,v0.12.0 source build; peak draw 304.33 W; accept 59.0/93.2/51.6
 power-330w,nvidia-smi -pl,330 W,4k+16k+64k,3,18933,22460,21641,451.0,937.7,332.4,63.3,94.0,50.8,,v0.12.0 source build; peak draw 336.57 W; conv 451 tracks 63.3% accept not the cap
 power-360w,nvidia-smi -pl,360 W,4k+16k+64k,3,19166,22557,22003,414.4,927.6,337.7,59.5,93.2,50.2,,v0.12.0 source build; peak draw 362.69 W; default cap, kept
+regress-default-t1,regression none,defaults,4k+16k+64k,3,18829,22608,22112,423,933,348,59.7,93.4,51.3,,v0.12.0 trial 1 of 3, interleaved
+regress-default-t2,regression none,defaults,4k+16k+64k,3,19025,22652,22000,447,934,354,62.6,93.5,53.3,,v0.12.0 trial 2 of 3, interleaved
+regress-default-t3,regression none,defaults,4k+16k+64k,3,19220,22632,21974,421,931,336,60.6,93.4,51.6,,v0.12.0 trial 3 of 3, interleaved
+regress-pleram-t1,ple-io,ram,4k+16k+64k,3,21867,23846,22034,421,932,353,58.5,92.9,52.5,,v0.12.0 trial 1 of 3, interleaved
+regress-pleram-t2,ple-io,ram,4k+16k+64k,3,21983,23812,21947,440,934,349,62.4,93.1,50.7,,v0.12.0 trial 2 of 3, interleaved
+regress-pleram-t3,ple-io,ram,4k+16k+64k,3,22021,23789,21954,444,934,348,61.0,93.4,50.5,,v0.12.0 trial 3 of 3, interleaved

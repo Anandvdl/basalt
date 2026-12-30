@@ -62,3 +62,42 @@ Two defensible configs, because they differ in quality risk:
   trade; a lower `-pl` sweep needs root.
 - No quality reference sample was captured, so the nvfp4 KLD cost is quoted from the model's
   documentation, not measured here.
+
+## Regression: repeated trials on the v0.12.0 source build
+
+Purpose: turn the earlier single measurements into a baseline whose noise is known, so future
+changes can be judged against it instead of against run-to-run wobble. Three trials per variant,
+each trial itself 3 reps, and the two variants interleaved within every trial so thermal drift
+cannot systematically favour one. GPU exclusive, server stopped, power sampled every 2 s; peaks
+were 356-363 W across all six runs, i.e. every run sat at the 360 W cap as intended.
+
+| Test | default | ple-io ram | delta |
+|---|---:|---:|---:|
+| pp4096 | 19,025 ± 195 | **21,957 ± 80** | **+15.4%** |
+| pp16384 | 22,631 ± 22 | **23,815 ± 29** | **+5.2%** |
+| pp65536 | 22,029 ± 74 | 21,979 ± 48 | -0.2% |
+| tg conv | 431 ± 14 | 435 ± 13 | +1.0% |
+| tg struct | 933 ± 1 | 933 ± 1 | 0.0% |
+| tg prose | 346 ± 9 | 350 ± 3 | +1.2% |
+
+Mean ± sd across the three trials.
+
+What this establishes:
+
+- `ple-io ram` is a real prefill win, not noise. The 4K delta is 15.4% against a standard
+  deviation of 1.0% on the default side; the 16K delta is 5.2% against 0.1%. Both are many
+  standard deviations wide, so the effect is solid.
+- The same flag does nothing at 64K (-0.2%) and nothing for decode (+1.0%, 0.0%, +1.2%, all
+  inside noise). The v0.11.0 result that credited it with +10.1% decode was noise; that claim
+  is retracted here.
+- Noise floor per test, which is what future changes must beat: pp16384 is the most reproducible
+  (0.1%), pp65536 0.3%, pp4096 1.0%, struct 0.1%, prose 2.6%, and conv 3.2% is the noisiest.
+  A change to conversation decode therefore needs a double-digit gain to be believable, while a
+  change to structured decode can be resolved at ~1%.
+- Conversation decode variance tracks draft acceptance, which moved 59.7/62.6/60.6% across the
+  three default trials while tok/s moved 423/447/421 with it. Variance here is prompt-driven
+  acceptance, not thermal or power. This is why decode claims need repeated trials.
+- Caveat on the 4K row: the first rep at 4K runs cold, which is why the default side carries
+  1% sd there. Part of the `ple-io ram` advantage at 4K is avoiding that cold cost, since it
+  locks the n-gram table in RAM at start. That is still a real benefit to a user, who feels the
+  first request, but it should be described as first-request latency rather than steady state.
