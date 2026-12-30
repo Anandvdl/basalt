@@ -75,10 +75,31 @@ Why: one command starts the server with the tuned config. Uses the same v0.11.0 
 entry point already in service, so nothing else changes.
 Revert: stop the server and start it with the original config path instead; no files depend on it.
 
+### 5. Set `max-running: 8` in `basalt_config.rtx5080.json`
+Why: with the shipped slot count of one, concurrent chats simply queued. Aggregate decode
+throughput was flat at 300-346 tok/s whether one or eight chats were open, and per-stream speed at
+eight chats fell to 50 tok/s. With eight slots, eight concurrent chats reach 1,008 tok/s aggregate
+(3.36x) at 130 tok/s per stream, single-stream is unchanged within noise, and no request OOMs in
+any measured configuration up to eight concurrent 31.5K-token prompts. Measurements and the VRAM
+table are in RESULTS.md.
+Caveat: the first request after a server start is measurably slower with eight slots, 250-275 tok/s
+against 345, returning to normal by the second request. Eight simultaneous requests each filling the
+524,288-token context were not tested and are the remaining OOM risk.
+Revert: delete the `"max-running": 8` line from `basalt_config.rtx5080.json`, or start the server
+with a config that omits it; the engine default of 1 is the pre-change behaviour. No code depends
+on the value.
+
+### Quality comparison method had to change
+The rule to compare every change against the Step 1 quality reference assumed deterministic output.
+This engine is not deterministic at temperature 0: two runs of the identical config produced
+different prose, with three-word-shingle similarity 0.543 between them and 0.022 on one prompt, while
+deterministic prompts (a list, a JSON object) came back byte-identical. Any quality gate for this
+project has to compare facts and structure rather than exact strings, otherwise it flags the
+baseline against itself. Details in RESULTS.md.
+
 ### Deliberately not applied
 - `kv nvfp4`: measured better prefill (+13.8% at 16K, +15.6% at 64K) but carries a documented
   +0.004-0.008 KLD cost, so it fails the "output unchanged" rule. Left as a one-line opt-in.
 - `expert-cache` counts, `mmap-experts`, `drafter mtp`, `pool-affinity`, reduced context: all measured
   neutral or worse. Recorded in RESULTS.md rather than adopted.
-- `max-running` for concurrency: the single-slot serialisation finding needs its own measured run
-  before it is changed, and that was not done here. Do not set it blind.
+- ~~`max-running` for concurrency~~: since measured and adopted, see change 5 above.

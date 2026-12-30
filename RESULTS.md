@@ -132,3 +132,75 @@ Reading:
   hypothesis raised in the power-limit sweep: decode is nowhere near the power ceiling, so
   decode work should target the drafting and verification path, not GPU power or bandwidth.
 - Config unchanged. `basalt_config.rtx5080.json` still ships the default speculation window.
+
+## Concurrency: `max-running` 1 -> 8 — the largest measured win
+
+Everything above measures one request at a time. The brief is a single user with 1-8 concurrent
+chats, so the server's slot count matters more than any kernel tweak. Baseline server behaviour
+was one in-flight request: extra chats queued and ran one after another.
+
+Harness: `conc_bench.py` through the OpenAI-compatible API, 256-token outputs, temperature 0, a
+unique nonce per request to defeat prompt caching, three waves per concurrency level. Aggregate
+throughput is total completion tokens divided by wall time for the whole level.
+
+| Concurrent chats | slots=1 aggregate tok/s | max-running=8 aggregate tok/s | Change | slots=1 per-stream | max-running=8 per-stream |
+|---|---:|---:|---:|---:|---:|
+| 1 | 338 | 320 | -5% (inside noise) | 338 | 320 |
+| 2 | 346 | **466** | +35% | 206 | 235 |
+| 4 | 300 | **702** | +134% | 96 | 181 |
+| 8 | 300 | **1,008** | +236% | 50 | 130 |
+
+Means of three waves. Zero HTTP errors at every level in both arms.
+
+Reading:
+
+- With one slot, aggregate throughput is flat at roughly 300-346 tok/s no matter how many chats
+  are open, while per-stream speed collapses from 338 to 50 tok/s. That is textbook
+  serialisation: the queue absorbs the load and the user sees each answer get 6.7x slower.
+- With eight slots, aggregate throughput scales to 1,008 tok/s at eight chats, 3.36x the single
+  slot baseline, and per-stream speed at eight chats is 130 tok/s instead of 50. Not a single
+  request is faster; the machine simply stops idling between tokens.
+- Single-stream performance is unchanged within harness noise: 320 against 338 tok/s at level 1,
+  where the trial spread on both sides is about 10-30 tok/s. A dedicated six-wave single-stream
+  check gave 343 tok/s on the original config against 335 steady-state with eight slots, a 2-3%
+  gap that is not separable from noise here.
+- One real cost: the first request after a server start is slower with eight slots. Both
+  independent runs showed a cold first request (250 and 275 tok/s against 345 on the single-slot
+  config), settling to normal by the second request. Warmup, not steady state.
+
+### Zero-OOM check under real prompt length
+
+Sixteen-token prompts would not prove anything about VRAM, so the same arm was pushed with long
+prompts and VRAM sampled once per second during the run.
+
+| Load | Result | Peak VRAM | Peak RAM |
+|---|---|---:|---:|
+| 1 request, 31.5K prompt | 1/1 ok | 15,185 MiB | 29 GiB |
+| 8 concurrent, 6.4K prompts | 8/8 ok | 15,233 MiB | 29 GiB |
+| 8 concurrent, 31.5K prompts | 8/8 ok, 17,901 tok/s aggregate prefill | 15,203 MiB | 29 GiB |
+
+Peak VRAM at eight concurrent 31.5K-token requests is within 50 MiB of a single request of the
+same length, which says the KV pool is preallocated rather than growing per slot. Eight slots did
+not buy VRAM pressure in any measured configuration. Untested and therefore still unproven: eight
+simultaneous requests that each actually fill the 524,288-token context. The 15.2 GiB figure leaves
+about 1.0 GiB of headroom on a 16,303 MiB card, so that case deserves its own run before anyone
+relies on it.
+
+### Quality check, and a correction to the method
+
+The rule says to compare output against the Step 1 quality reference after every change. Four
+fixed prompts at temperature 0, 128 tokens, run on both configs. Two of the four, a prime list and
+a JSON object request, came back byte-identical. The two free-form prose prompts did not, so the
+same binary baseline config was run twice and compared with itself: it also differed, with a mean
+three-word-shingle similarity of 0.543 between its own two runs, and 0.022 on one prompt.
+
+This engine is not deterministic at temperature 0. Run-to-run paraphrase variation is as large as
+the variation between the two configs (0.678 and 0.513 for the eight-slot config against the two
+baseline runs). Consequences, stated plainly:
+
+- Exact-text comparison cannot validate a change on this engine, so the Step 1 reference has to be
+  checked semantically, fact against fact, not by diffing strings. An exact-match gate would reject
+  identical configs.
+- Nothing in this comparison suggests the eight-slot config degrades quality. Deterministic prompts
+  are identical, and the prose differences are ordinary paraphrase with the same facts in them.
+- `max-running: 8` is therefore adopted into `basalt_config.rtx5080.json`.

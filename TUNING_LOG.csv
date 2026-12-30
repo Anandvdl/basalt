@@ -35,3 +35,14 @@ spec-10-t1,spec,10,decode only,5,,,438,928,351,61.2,92.9,51.2,,best conv/prose b
 spec-10-t2,spec,10,decode only,5,,,435,933,349,62.5,93.2,52.0,,reproduced direction
 spec-12-t1,spec,12,decode only,5,,,419,932,346,59.3,93.5,52.0,,no gain
 spec-12-t2,spec,12,decode only,5,,,431,939,349,62.0,93.8,51.8,,no gain
+conc-base-l1,max-running,1,concurrency L1,3,,,,324.3,356.2,334.3,,,,,agg decode tok/s per trial; slots=1
+conc-base-l2,max-running,1,concurrency L2,3,,,,339.0,361.0,337.4,,,,,agg flat vs L1 while per-stream halves; serialised
+conc-base-l4,max-running,1,concurrency L4,3,,,,296.0,306.2,296.6,,,,,agg flat; per-stream ~96 tok/s
+conc-base-l8,max-running,1,concurrency L8,3,,,,299.3,303.7,296.0,,,,,agg flat; per-stream ~50 tok/s
+conc-mr8-l1,max-running,8,concurrency L1,3,,,,300.3,325.3,333.5,,,,,unchanged within noise vs baseline
+conc-mr8-l2,max-running,8,concurrency L2,3,,,,423.0,493.1,482.1,,,,,+40% agg vs baseline L2
+conc-mr8-l4,max-running,8,concurrency L4,3,,,,692.5,690.1,723.9,,,,,2.37x agg vs baseline L4
+conc-mr8-l8,max-running,8,concurrency L8,3,,,,975.0,1036.4,1011.7,,,,,3.34x agg vs baseline L8
+conc-mr8-oom-1x30k,max-running,8,prefill 1x31.5K,1,,,,,,,,,,15185,single-stream VRAM control; 1/1 ok
+conc-mr8-oom-8x6k,max-running,8,prefill 8x6.4K,1,,,,,,,,,,15233,8/8 ok no OOM; peak RAM 29 GiB
+conc-mr8-oom-8x30k,max-running,8,prefill 8x31.5K,1,,,,,,,,,,15203,8/8 ok no OOM; agg prefill 17901 tok/s

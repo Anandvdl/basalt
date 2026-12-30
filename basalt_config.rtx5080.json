@@ -7,7 +7,8 @@
       "gpu": 0,
       "kv": "int8",
       "max-context": 524288,
-      "ple-io": "ram"
+      "ple-io": "ram",
+      "max-running": 8
     }
   ],
   "server": {
