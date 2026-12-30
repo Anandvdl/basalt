@@ -1,73 +1,89 @@
-# BASELINE — Qwen4-35B-A3B (qwen4) on Basalt
+# BASELINE — Qwen4-35B-A3B (qwen4) on the OMEN RTX 5080
 
-Status: measured, but **API-level only**. No source build, no config change, no profiler.
-All figures below come from the running server's own `timings` object, not from `basalt-bench`.
+Measured, not estimated. Two independent methods: `basalt-bench` on the host, and the live
+server's own `timings` over the OpenAI API. No source change was made to produce these numbers.
 
-## Environment as served (read from the live server, not assumed)
+## Environment (measured on the host)
 
-| Item | Value | Source |
+| Item | Value | How |
 |---|---|---|
-| Model id / path | `qwen4` — `/home/prem/Project/basalt/models/Qwen4-35B-A3B-NVFP4.basalt` | `/v1/models`, `/props` |
-| GPUs | 1, gpu_ids `[0]` | `/v1/models` -> `basalt` |
-| KV | `int8` (server-supported: fp16, int8, nvfp4, k8v4, k8v5) | `/v1/models` |
-| Context | `max_context` 524288, `n_ctx` 524288 | `/health`, `/props` |
-| Slots | `total_slots: 1` | `/props` |
-| API key | none (`api_key: false`) | `/health` |
-| Build / version | **unknown** — no shell access to the host | — |
-| GPU model, VRAM, power | **not measured** — requires `nvidia-smi` on the host | — |
+| GPU | NVIDIA GeForce RTX 5080, 16,303 MiB | `nvidia-smi` |
+| Driver | 595.112.07 | `nvidia-smi` |
+| Power limit / peak draw | 360 W cap, **360.58 W peak** during bench | `nvidia-smi`, sampled 2 s |
+| PCIe | **5.0 x16**, host-to-device 49.0 GB/s | `basalt-bench --hardware` |
+| RAM | 61 GiB total, **82.3 GB/s read** | `free -h`, `basalt-bench --hardware` |
+| CPU | Intel Core Ultra 9 285K, 24 cores, 1 thread/core, 5.7 GHz max | `lscpu` |
+| CPU ISA note | **no AVX-512** — engine warns expert kernels run on AVX-2 | engine log |
+| Disk | 1.7 TB NVMe, 923 GB free | `df -h` |
+| Model | `Qwen4-35B-A3B-NVFP4.basalt`, 33 GB on disk, 31.1 GiB loaded | engine log |
+| Build | **v0.11.0 (14a54d7236)**, prebuilt archive | `basalt --version` |
+| Serving config | `kv: int8`, `max-context: 524288`, `gpu: 0`, slots 1 | running process |
 
-Unverified: the brief specifies an RTX 5080 with 16 GB. Nothing in the API identifies the card,
-so this baseline is attributed to "the running qwen4 server", not to a confirmed 5080.
+Two facts that matter for everything after this:
 
-## Method
+1. The live server is the prebuilt **v0.11.0** archive at `~/basalt-v0.11.0-linux-x64`, launched as
+   user `prem` (not systemd), config `~/hermes-context-modes/basalt/basalt_config_qwen_512k.json`.
+   It is **not** v0.12.0, and not the `~/Project/basalt` source (that checkout is `v0.8.0-52` on `main`).
+2. `nvcc` is not installed, so no source build is possible on this host yet. See NOTES.md.
 
-- Endpoint: `POST /v1/chat/completions`, `model=qwen4`, `temperature=0` (greedy), `reasoning_effort=none`,
-  `max_tokens=384`.
-- Prompts are randomised filler, unique per run, so `cache_n` was 0 on every sample — no prompt-cache credit.
-- One warm-up request (2K prompt, 64 tokens) precedes the matrix.
-- 3 repetitions per context size; median reported. Machine otherwise idle, single request at a time.
-- Harness: `~/basalt_bench/bench2.py`; raw rows in `~/basalt_bench/baseline2.json`.
+## Prefill and decode (`basalt-bench`, 3 reps, engine tokens/s)
 
-## Prefill and decode vs context (single stream, 3 reps, median)
+Command: `basalt-bench --model .../Qwen4-35B-A3B-NVFP4.basalt -p 4096,16384,65536 -t conv,struct,prose
+-r 3 --kv int8 --max-context 524288 --gpu 0`, server stopped so the GPU was exclusive.
 
-| Context (actual prompt tokens) | Prefill tok/s | Decode tok/s |
+| Test | tok/s (mean ± sd) | Notes |
+|---|---:|---|
+| pp4096 | 18,134 ± 4,707 | first rep cold (12,700); warm reps 20,748 and 20,955 |
+| pp16384 | 22,000 ± 1,355 | |
+| pp65536 | 21,236 ± 59 | very stable |
+| tg conv | **396 ± 15** | accept 58.3%, draft len 2.72 |
+| tg struct | **906 ± 6** | accept 93.1%, draft len 6.91 |
+| tg prose | **351 ± 12** | accept 54.0%, draft len 2.19 |
+
+Peak **VRAM 15,233 MiB** of 16,303, peak power **360.58 W** at the 360 W cap. Wall-clock prefill is
+lower than engine rate on the short depth (11,677-18,419 wall vs 20,955 engine at 4K), i.e. fixed
+per-request overhead is material at 4K and negligible by 16K.
+
+Reading: structured output is the strong case (906 tok/s) because drafting accepts 93% of tokens at
+7-token drafts. Conversation and prose accept only 54-58% at ~2.2-2.7 tokens, so they sit near
+350-400 tok/s. Decode speed is therefore dominated by draft acceptance, which is the clearest lever
+for the decode goal.
+
+## Cross-check over the API (independent method)
+
+Live server, greedy, reasoning off, unique prompts (cache_n = 0), median of 3:
+
+| Context | Prefill tok/s | Decode tok/s |
 |---|---:|---:|
-| ~3.9K (3,923-3,936) | 14,674 | 363 |
-| ~15.7K (15,661-15,693) | 16,273 | 370 |
-| ~62.6K (62,548-62,596) | 16,079 | 279 |
+| ~3.9K | 14,674 | 363 |
+| ~15.7K | 16,273 | 370 |
+| ~62.6K | 16,079 | 279 |
 
-Per-repetition decode values: 4K 367/285/363, 16K 400/370/332, 64K 279/303/214. Decode is noisy
-because greedy output hit EOS early on some runs (201-384 tokens generated), so treat decode as
-+/-10% and prefill as solid.
+Decode agrees with `basalt-bench` conversation (363-370 vs 396). Prefill reads lower here because
+these are full request round-trips through the Python server with different prompt content, whereas
+`basalt-bench` reports engine-internal rate. Both are real; they measure different boundaries.
+Decode at 64K falls ~23% versus 4-16K, the first context-related cost to be seen.
 
-Observations: prefill rises from ~14.7K at 4K to ~16.1-16.3K beyond 16K, i.e. it is not degrading at
-long context on this config. Decode holds ~363-370 tok/s to 16K, then falls ~23% by 64K, consistent
-with KV reads growing with context.
+## Concurrency
 
-## Concurrency (192-token cap, 2K prompts)
-
-| Concurrent requests | Wall | Per-request decode tok/s | Reading |
-|---:|---:|---|---|
-| 1 | 0.67 s | 374 | baseline |
-| 4 | 2.25 s | 379, 366, 317, 387 | queueing, no per-request slowdown |
-| 8 | 4.27 s | 407-458, 347-385 | queueing; wall grows to 4.3 s |
-
-Per-request decode speed holds near 370 while wall time scales with the number of requests, which is
-the signature of serialised execution rather than parallel batching. `total_slots: 1` agrees: the
-server is admitting one request at a time, so 4 and 8 "concurrent chats" are being queued.
-Aggregate throughput is therefore flat (~310-375 tok/s) instead of scaling.
-Consequence for the 1-8 chat goal: real concurrency needs more slots (`--max-running`, cells from the
-KV pool), which is a start-up setting this session cannot change.
+`total_slots: 1` on the live server. With 8 simultaneous requests, per-request decode held near
+370 tok/s while wall time grew to 4.3 s, the signature of queueing rather than parallel batching.
+Aggregate throughput stayed flat (~310-375 tok/s). The 1-8 concurrent chat goal is therefore not
+currently served concurrently; enabling it is a start-up setting (`--max-running`), not a code change.
 
 ## Not measured, and why
 
-- VRAM / RAM use, GPU power draw : needs `nvidia-smi` on the host. No shell access.
-- 4K/16K/64K prefill and 1/4/8 decode via `basalt-bench` : the binary exists only on the host build.
-- Quality reference sample (20 fixed prompts) : deferred until a code change exists to gate.
-- Any statement about how this compares to a build on a confirmed RTX 5080 at 16 GB : unsupported.
+- Power/clock sweeps (300/330/360 W): `nvidia-smi -pl` needs root; `sudo` requires a password here.
+- Anything on v0.12.0 or on modified source: `nvcc` is absent, so nothing builds.
+- Nsight Systems / Nsight Compute profiles: not installed on the host.
+- Quality reference sample: not yet captured; needed before the first code change.
+- 4K/16K/64K at 8 concurrent chats: blocked by the single slot.
 
 ## Reproduce
 
 ```sh
-cd ~/basalt_bench && python3 bench2.py && python3 conc.py
+ARCH=~/basalt-v0.11.0-linux-x64
+MODEL=~/Project/basalt/models/Qwen4-35B-A3B-NVFP4.basalt
+$ARCH/bin/basalt-bench --model "$MODEL" -p 4096,16384,65536 -t conv,struct,prose -r 3 \
+  --kv int8 --max-context 524288 --gpu 0        # stop the server first: it needs the whole GPU
 ```

@@ -35,3 +35,24 @@ Revert: `git revert <sha>` or delete the file.
   with `--adapt-swaps 0` when comparing placements.
 - Serving is currently single-slot (`total_slots: 1`), so the 1-8 concurrent chat target is being
   serialised. Fixing that is a start-up setting (`--max-running`), not a code change.
+
+## Host findings (after SSH access, 2026-12-30)
+
+The target turned out to differ from the brief in ways that constrain the plan:
+
+1. The live server is the prebuilt **v0.11.0** archive (`~/basalt-v0.11.0-linux-x64`, build
+   `14a54d7236`), started as user `prem` with config
+   `~/hermes-context-modes/basalt/basalt_config_qwen_512k.json` (`kv: int8`, `max-context: 524288`).
+   It is not v0.12.0, and not the `~/Project/basalt` source, which sits at `v0.8.0-52` on `main`.
+   Consequence: this baseline describes v0.11.0. The pinned v0.12.0 branch cannot run here yet.
+2. **`nvcc` is not installed**, so no source build is possible. Note: cmake 4.2.3 and gcc 15.2.0 are
+   present and new enough; the CUDA toolkit is the only missing piece. This blocks all of Step 3 and
+   any measurement of this branch's own binaries.
+3. No passwordless `sudo`. Power-limit sweeps (`nvidia-smi -pl`) and anything root-owned are blocked.
+   Everything else needed so far worked as user `prem`.
+4. The CPU has **no AVX-512** (Core Ultra 9 285K), and the engine warns that expert kernels fall back
+   to AVX-2. Since offloaded experts run on the CPU, this is a plausible decode bottleneck to profile,
+   not something to assume.
+5. The server is not managed by systemd; it is a plain user process. It can be stopped and restarted
+   without root, but it is a live service, so benchmark runs interrupt it. Always restart it with the
+   exact command recorded in BASELINE.md.
