@@ -82,8 +82,9 @@ eight chats fell to 50 tok/s. With eight slots, eight concurrent chats reach 1,0
 (3.36x) at 130 tok/s per stream, single-stream is unchanged within noise, and no request OOMs in
 any measured configuration up to eight concurrent 31.5K-token prompts. Measurements and the VRAM
 table are in RESULTS.md.
-Caveat: the first request after a server start is measurably slower with eight slots, 250-275 tok/s
-against 345, returning to normal by the second request. Eight simultaneous requests each filling the
+Caveat: the first request after a server start is slow, 118-141 tok/s against 340-390 warm. That is
+engine warmup and not caused by the slot count: the one-slot config showed it in one of two repeat
+passes (140.5 tok/s) and not the other (351.6 tok/s). Eight simultaneous requests each filling the
 524,288-token context were not tested and are the remaining OOM risk.
 Revert: delete the `"max-running": 8` line from `basalt_config.rtx5080.json`, or start the server
 with a config that omits it; the engine default of 1 is the pre-change behaviour. No code depends

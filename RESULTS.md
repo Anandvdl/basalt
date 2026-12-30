@@ -164,9 +164,10 @@ Reading:
   where the trial spread on both sides is about 10-30 tok/s. A dedicated six-wave single-stream
   check gave 343 tok/s on the original config against 335 steady-state with eight slots, a 2-3%
   gap that is not separable from noise here.
-- One real cost: the first request after a server start is slower with eight slots. Both
-  independent runs showed a cold first request (250 and 275 tok/s against 345 on the single-slot
-  config), settling to normal by the second request. Warmup, not steady state.
+- Correction, added after the repeat run below: the first request after a server start is slow, but
+  it is not caused by the slot count. The original one-slot config showed the same cold first
+  request (140.5 tok/s) in one of its two runs, and no cold request at all (351.6 tok/s) in the
+  other. That is engine warmup, not a cost of eight slots.
 
 ### Zero-OOM check under real prompt length
 
@@ -204,3 +205,33 @@ baseline runs). Consequences, stated plainly:
 - Nothing in this comparison suggests the eight-slot config degrades quality. Deterministic prompts
   are identical, and the prose differences are ordinary paraphrase with the same facts in them.
 - `max-running: 8` is therefore adopted into `basalt_config.rtx5080.json`.
+
+## Repeat run: does the concurrency result reproduce?
+
+The concurrency numbers above came from one pass per arm. Repeated the whole thing a second time
+on the same engine binary and the same two configs, two passes per arm, alternating arms so thermal
+drift could not favour either side. Each pass is three waves through the same API harness.
+
+Aggregate decode tok/s, all six waves per level pooled across the two passes:
+
+| Chats | slots=1, mean (sd) | max-running=8, mean (sd) | Ratio |
+|---|---:|---:|---:|
+| 1 | 317.4 (88.5) | 267.9 (114.2) | see below |
+| 2 | 335.2 (19.8) | **476.1** (29.0) | 1.42x |
+| 4 | 298.7 (2.6) | **692.0** (24.9) | 2.32x |
+| 8 | 298.6 (8.5) | **1,009.5** (20.2) | **3.38x** |
+
+Per-stream at eight chats: 49.8 and 50.8 tok/s on the one-slot config in the two passes, 131.1 and
+131.6 with eight slots. Every level reproduced inside a few percent of the first measurement, and
+the 3.38x at eight chats matches the 3.36x first reported. The effect is real and stable.
+
+The level 1 row needs reading carefully, because its spread is huge and the reason is the cold first
+request. First-request throughput in the four passes: 351.6 (slots=1), 140.5 (slots=1), 122.9
+(max-running=8), 118.7 (max-running=8). A cold start therefore appears on both configs, so it is
+engine warmup rather than a property of the slot count, and the earlier attribution of it to eight
+slots was wrong. Discarding the first wave of each pass, single-stream decode is 353.1 tok/s on the
+one-slot config against 341.5 with eight slots, a 3.3% gap with spreads of 23.2 and 9.6. That is
+consistent with the 2-3% seen in the dedicated six-wave check: eight slots probably cost single
+stream throughput in the low single digits, which is well under the 2.6x per-stream gain at eight
+concurrent chats. Anyone comparing single-stream numbers on this engine must discard the first
+request after a start or the result is meaningless.

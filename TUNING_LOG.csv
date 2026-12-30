@@ -46,3 +46,19 @@ conc-mr8-l8,max-running,8,concurrency L8,3,,,,975.0,1036.4,1011.7,,,,,3.34x agg 
 conc-mr8-oom-1x30k,max-running,8,prefill 1x31.5K,1,,,,,,,,,,15185,single-stream VRAM control; 1/1 ok
 conc-mr8-oom-8x6k,max-running,8,prefill 8x6.4K,1,,,,,,,,,,15233,8/8 ok no OOM; peak RAM 29 GiB
 conc-mr8-oom-8x30k,max-running,8,prefill 8x31.5K,1,,,,,,,,,,15203,8/8 ok no OOM; agg prefill 17901 tok/s
+conc-rep-b1-l1,max-running,1,concurrency L1 repeat,3,,,,351.6,387.8,341.7,,,,,level 1 incl cold first request; agg decode tok/s per wave
+conc-rep-b1-l2,max-running,1,concurrency L2 repeat,3,,,,329.0,311.1,368.0,,,,,level 2; agg decode tok/s per wave
+conc-rep-b1-l4,max-running,1,concurrency L4 repeat,3,,,,299.7,301.5,294.7,,,,,level 4; agg decode tok/s per wave
+conc-rep-b1-l8,max-running,1,concurrency L8 repeat,3,,,,283.4,296.6,307.4,,,,,level 8; agg decode tok/s per wave
+conc-rep-b2-l1,max-running,1,concurrency L1 repeat,3,,,,140.5,339.1,343.8,,,,,level 1 incl cold first request; agg decode tok/s per wave
+conc-rep-b2-l2,max-running,1,concurrency L2 repeat,3,,,,340.6,321.4,341.3,,,,,level 2; agg decode tok/s per wave
+conc-rep-b2-l4,max-running,1,concurrency L4 repeat,3,,,,297.3,301.1,297.8,,,,,level 4; agg decode tok/s per wave
+conc-rep-b2-l8,max-running,1,concurrency L8 repeat,3,,,,299.1,305.2,300.2,,,,,level 8; agg decode tok/s per wave
+conc-rep-m1-l1,max-running,8,concurrency L1 repeat,3,,,,122.9,341.6,329.9,,,,,level 1 incl cold first request; agg decode tok/s per wave
+conc-rep-m1-l2,max-running,8,concurrency L2 repeat,3,,,,439.3,519.6,477.8,,,,,level 2; agg decode tok/s per wave
+conc-rep-m1-l4,max-running,8,concurrency L4 repeat,3,,,,648.8,710.4,717.4,,,,,level 4; agg decode tok/s per wave
+conc-rep-m1-l8,max-running,8,concurrency L8 repeat,3,,,,1026.1,1019.5,979.5,,,,,level 8; agg decode tok/s per wave
+conc-rep-m2-l1,max-running,8,concurrency L1 repeat,3,,,,118.7,341.3,353.3,,,,,level 1 incl cold first request; agg decode tok/s per wave
+conc-rep-m2-l2,max-running,8,concurrency L2 repeat,3,,,,448.8,488.8,482.0,,,,,level 2; agg decode tok/s per wave
+conc-rep-m2-l4,max-running,8,concurrency L4 repeat,3,,,,681.7,703.4,690.3,,,,,level 4; agg decode tok/s per wave
+conc-rep-m2-l8,max-running,8,concurrency L8 repeat,3,,,,1024.5,988.3,1019.4,,,,,level 8; agg decode tok/s per wave
