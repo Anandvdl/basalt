@@ -87,3 +87,48 @@ MODEL=~/Project/basalt/models/Qwen4-35B-A3B-NVFP4.basalt
 $ARCH/bin/basalt-bench --model "$MODEL" -p 4096,16384,65536 -t conv,struct,prose -r 3 \
   --kv int8 --max-context 524288 --gpu 0        # stop the server first: it needs the whole GPU
 ```
+
+## Source build v0.12.0 — the real Step 1/3 reference
+
+Everything above was measured on the prebuilt **v0.11.0** archive, because no compiler was
+available then. That is now fixed: the CUDA toolkit was already installed at `/usr/local/cuda`
+(CUDA **13.1.115**), just not on the non-interactive `PATH`. Nothing needed installing.
+
+The branch `rtx5080-qwen4` builds from source at tag v0.12.0:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBASALT_MODELS=qwen4exp \
+  -DBASALT_PYTHON_ENV=OFF -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc
+cmake --build build -j24          # ninja present; ~2 min wall on 24 cores
+./bin/basalt --version            # v0.12.0 (b7ae587af1)
+```
+
+Configure reports `CUDA arch 120` and `models qwen4exp`; the build is clean with no errors.
+The main binaries land in `bin/` at the source root, not in `build/`.
+
+Same command and flags as the v0.11.0 baseline, so the columns are comparable:
+
+| Test | v0.11.0 default | v0.12.0 default | v0.12.0 `ple-io ram` |
+|---|---:|---:|---:|
+| pp4096 | 18,134 | 19,097 (+5.3%) | **21,717 (+19.8%)** |
+| pp16384 | 22,000 | 22,724 (+3.3%) | **23,891 (+8.6%)** |
+| pp65536 | 21,236 | 22,127 (+4.2%) | 22,088 (+4.0%) |
+| tg conv | 396 | **436 (+10.2%)** | 439 (+10.9%) |
+| tg struct | 906 | **947 (+4.5%)** | 938 (+3.5%) |
+| tg prose | 351 | 343 (-2.4%) | 359 (+2.3%) |
+
+Reading, stated carefully:
+
+- v0.12.0 from source is already faster than v0.11.0 on the same flags. Two things changed at
+  once (engine version, and toolchain: the prebuilt used CUDA 13.0.88, this build 13.1.115), so
+  this table does not attribute the gain to either one alone.
+- `ple-io ram` reproduces on v0.12.0 as a **prefill** win (+13.7% at 4K, +5.1% at 16K over
+  v0.12.0 default). Its decode effect did not reproduce: conv +0.6%, struct -0.9%, prose +4.9%
+  are inside the run-to-run noise seen earlier. The +10.1% conv attributed to it in RESULTS.md was
+  a v0.11.0 measurement and should not be carried over.
+- Decode remains draft-acceptance bound, as in the v0.11.0 baseline.
+
+One pitfall worth recording, found in source rather than docs: `basalt-bench --set` passes the
+flag string verbatim (`set_arg` in `src/program/engine_session.cpp` adds no dashes), so it must be
+`--set "--ple-io ram"`. `--set "ple-io ram"` makes the engine exit with
+`unknown argument: ple-io`, which reads like a missing feature but is not one.
