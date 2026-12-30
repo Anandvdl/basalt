@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "models": [
+    {
+      "model": "/home/prem/Project/basalt/models/Qwen4-35B-A3B-NVFP4.basalt",
+      "alias": "qwen4",
+      "gpu": 0,
+      "kv": "int8",
+      "max-context": 524288,
+      "ple-io": "ram"
+    }
+  ],
+  "server": {
+    "host": "192.168.0.204",
+    "port": 9000
+  }
+}

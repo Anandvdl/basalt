@@ -56,3 +56,29 @@ The target turned out to differ from the brief in ways that constrain the plan:
 5. The server is not managed by systemd; it is a plain user process. It can be stopped and restarted
    without root, but it is a live service, so benchmark runs interrupt it. Always restart it with the
    exact command recorded in BASELINE.md.
+
+## Step 2 config tuning (no source change)
+
+All measured; see TUNING_LOG.csv and RESULTS.md. Two files added, no code touched.
+
+### 3. Add `basalt_config.rtx5080.json`
+Why: ships the best quality-preserving config found by the sweep. It is the previous live config
+(`kv: int8`, `max-context: 524288`, `gpu: 0`) plus `"ple-io": "ram"`, which measured +10.1%
+conversation decode with prefill unchanged within noise and no quantization change.
+Validated by actually serving with it: engine logged `kv=int8 ctx=524288 ple-io=ram`, locked the
+10.7 GiB n-gram table in RAM, loaded in 6.6 s, and served a request.
+Revert: point the server back at `~/hermes-context-modes/basalt/basalt_config_qwen_512k.json`, or
+delete the `"ple-io": "ram"` line.
+
+### 4. Add `run-server.sh`
+Why: one command starts the server with the tuned config. Uses the same v0.11.0 archive and Python
+entry point already in service, so nothing else changes.
+Revert: stop the server and start it with the original config path instead; no files depend on it.
+
+### Deliberately not applied
+- `kv nvfp4`: measured better prefill (+13.8% at 16K, +15.6% at 64K) but carries a documented
+  +0.004-0.008 KLD cost, so it fails the "output unchanged" rule. Left as a one-line opt-in.
+- `expert-cache` counts, `mmap-experts`, `drafter mtp`, `pool-affinity`, reduced context: all measured
+  neutral or worse. Recorded in RESULTS.md rather than adopted.
+- `max-running` for concurrency: the single-slot serialisation finding needs its own measured run
+  before it is changed, and that was not done here. Do not set it blind.
